@@ -115,30 +115,6 @@ GlucoTrack-Backend/
     ├── IMPLEMENTATION_NOTES.md
     └── INTERVIEW_PREPARATION.md
 ```
-
----
-
-## Architecture & Request Flow
-
-```text
-Client Request
-  → cors(corsOptions)
-  → express.json({ limit: '10kb' })
-  → Route (authRoutes / readingRoutes / reportRoutes)
-  → authMiddleware (JWT verification on protected routes → req.user.id)
-  → Validator (express-validator rules)
-  → Controller (reads req, sends res)
-  → Service (business logic, transactions, parameterized SQL)
-  → PostgreSQL (pg.Pool)
-  → notFoundHandler (404) / errorHandler (centralized JSON errors)
-```
-
-- **Controllers:** [`authController.js`](backend/src/controllers/authController.js), [`readingController.js`](backend/src/controllers/readingController.js), [`reportController.js`](backend/src/controllers/reportController.js)
-- **Services:** [`authService.js`](backend/src/services/authService.js), [`readingService.js`](backend/src/services/readingService.js), [`reportService.js`](backend/src/services/reportService.js)
-- **Middleware:** [`authMiddleware.js`](backend/src/middleware/authMiddleware.js), [`errorMiddleware.js`](backend/src/middleware/errorMiddleware.js)
-- **Validators:** [`authValidator.js`](backend/src/validators/authValidator.js), [`readingValidator.js`](backend/src/validators/readingValidator.js), [`reportValidator.js`](backend/src/validators/reportValidator.js)
-- **Utilities & Config:** [`AppError.js`](backend/src/utils/AppError.js), [`db.js`](backend/src/config/db.js)
-
 ## Documentation
 
 - [`docs/API_DOCUMENTATION.md`](docs/API_DOCUMENTATION.md) — Full endpoint specs, request/response examples, and status codes
