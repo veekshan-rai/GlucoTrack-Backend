@@ -453,3 +453,40 @@ END;
 ### 4. Tests Executed
 - `npm test` (`jest --runInBand`) — **51/51 passed** across 4 suites (`auth.test.js`: 10, `reading.test.js`: 19, `report.test.js`: 11, `error.test.js`: 11).
 - Live PostgreSQL error-code tests (`23505`, `23514`, `22P02`) are still **pending** until Neon is connected.
+
+---
+
+## Neon PostgreSQL Connection & Live Schema Verification
+
+**Status:** Connected & live-verified against Neon PostgreSQL
+
+- Updated `backend/src/config/db.js` to support `DATABASE_URL` with SSL (`ssl: { rejectUnauthorized: true }`) while preserving the local `DB_HOST`/`DB_PORT`/`DB_NAME`/`DB_USER`/`DB_PASSWORD` fallback.
+- Stored the Neon `DATABASE_URL` strictly in local `backend/.env` (git-ignored) and added a placeholder to `backend/.env.example`. Never commit real credentials.
+- Executed `npm run init-db` (`scripts/schema.sql`) against live Neon PostgreSQL — succeeded.
+- Executed `scripts/migrations/001_update_time_slot_constraint.sql` — succeeded (`chk_readings_time_slot` now enforces `'Morning (fasting)'`, `'After breakfast'`, `'After lunch'`, `'After dinner'`).
+- Verified `GET /api/health` returns HTTP `200` with `database.connected: true`.
+- Verified live constraint enforcement inside a rolled-back transaction (zero leftover test rows):
+  - Duplicate email → `23505 uq_users_email`
+  - Duplicate reading slot → `23505 uq_readings_user_date_slot`
+  - Out-of-range glucose (`700`) → `23514 chk_readings_glucose_range`
+  - Invalid time slot (`'Midnight'`) → `23514 chk_readings_time_slot`
+
+---
+
+## Phase 7: Seed Script, API Documentation & README
+
+**Status:** Completed & live-verified against Neon PostgreSQL
+
+### 1. What was implemented?
+- `backend/scripts/seed.js` — Idempotent seed script inserting one demo user (`demo@glucotrack.local`, bcrypt-hashed password) and 20 sample readings across all four time slots (`Morning (fasting)`, `After breakfast`, `After lunch`, `After dinner`) for 3 recent days and 2 days in the previous calendar month.
+- `docs/API_DOCUMENTATION.md` — Complete endpoint reference for health, auth, readings CRUD, and all three reports with request/response examples and status codes.
+- `backend/README.md` — Setup guide covering tech stack, installation, `.env` configuration, Neon PostgreSQL init & migration, seeding, server startup, and testing.
+
+### 2. Why is `seed.js` safe to run multiple times?
+- Uses `ON CONFLICT (email) DO NOTHING` when inserting the demo user and then queries `SELECT id FROM users WHERE email = $1`.
+- Uses `ON CONFLICT (user_id, reading_date, time_slot) DO NOTHING` for every reading insert.
+- Runs inside a single `BEGIN` / `COMMIT` / `ROLLBACK` transaction and releases the client in `finally`.
+
+### 3. Live Verification Against Neon
+- **Seed run 1:** Inserted demo user (`demo@glucotrack.local`) and `20` new readings (`0` skipped).
+- **Seed run 2 (idempotency check):** Inserted `0` new readings (`20` duplicates skipped safely).

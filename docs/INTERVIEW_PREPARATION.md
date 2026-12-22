@@ -275,3 +275,21 @@ Instead of running `SELECT * FROM readings` and calculating `max`, `min`, `avg` 
 
 **Q22: What is the difference between operational errors and programmer errors?**
 > **Operational errors** are expected runtime situations (invalid input, wrong password, duplicate email, reading not found). We mark them with `AppError` (`isOperational: true`) and return their exact safe message. **Programmer errors** (bugs, undefined variables) are unexpected—we log them on the server and return a generic `500 Internal server error.`.
+
+---
+
+## 10. Phase 7: Idempotent Database Seeding
+
+**What does "idempotent" mean in backend engineering?**
+An operation is **idempotent** if running it once or running it 10 times produces the exact same database state without errors or duplicate data.
+
+In `backend/scripts/seed.js`:
+- `INSERT INTO users ... ON CONFLICT (email) DO NOTHING` ensures the demo user is created only once.
+- `INSERT INTO readings ... ON CONFLICT (user_id, reading_date, time_slot) DO NOTHING` ensures sample readings are never duplicated.
+- The password is hashed with `bcrypt` before inserting, matching production auth logic.
+- Both `SEED_DEMO_EMAIL` and `SEED_DEMO_PASSWORD` can be overridden via environment variables.
+
+### Quick Interview Q&A
+
+**Q23: How did you make your seed script safe to re-run?**
+> I used PostgreSQL's `ON CONFLICT (...) DO NOTHING` clause against our unique constraints (`uq_users_email` and `uq_readings_user_date_slot`) inside a transaction (`BEGIN` / `COMMIT` / `ROLLBACK`). Running `npm run seed` a second time inserted `0` new rows and skipped all `20` existing readings cleanly.

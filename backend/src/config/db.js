@@ -6,20 +6,35 @@ dotenv.config();
 /**
  * PostgreSQL connection pool.
  *
+ * Supports both:
+ * 1. Neon / cloud PostgreSQL via DATABASE_URL (with SSL enabled).
+ * 2. Local PostgreSQL via individual DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD vars.
+ *
  * Think of Pool like HikariCP DataSource in Spring Boot:
- * instead of opening a brand-new database connection for every HTTP request,
- * it keeps a pool of reusable connections ready for fast, concurrent queries.
+ * it keeps reusable connections ready for fast, concurrent queries.
  */
-const pool = new Pool({
-  host: process.env.DB_HOST || 'localhost',
-  port: Number(process.env.DB_PORT) || 5432,
-  database: process.env.DB_NAME || 'glucotrack_db',
-  user: process.env.DB_USER || 'postgres',
-  password: process.env.DB_PASSWORD || '',
-  max: 10, // Maximum number of clients in the pool
-  idleTimeoutMillis: 30000, // Close idle clients after 30 seconds
-  connectionTimeoutMillis: 5000, // Return an error if connection takes > 5s
-});
+const poolConfig = process.env.DATABASE_URL
+  ? {
+      connectionString: process.env.DATABASE_URL,
+      ssl: {
+        rejectUnauthorized: true,
+      },
+      max: 10,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 10000,
+    }
+  : {
+      host: process.env.DB_HOST || 'localhost',
+      port: Number(process.env.DB_PORT) || 5432,
+      database: process.env.DB_NAME || 'glucotrack_db',
+      user: process.env.DB_USER || 'postgres',
+      password: process.env.DB_PASSWORD || '',
+      max: 10,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 5000,
+    };
+
+const pool = new Pool(poolConfig);
 
 // Log unexpected errors on idle clients so the app stays observable
 pool.on('error', (err) => {
